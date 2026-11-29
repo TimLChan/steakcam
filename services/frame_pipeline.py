@@ -28,8 +28,10 @@ class FramePipeline:
         """Extract clock frames from a video file, apply filters, and OCR each one.
 
         Returns:
-            A list of timer reading strings (e.g. ``["4523", "6000", ...]``),
-            or ``False`` if the input file doesn't exist.
+            A list of timer reading strings (e.g. ``["4523", "", "6000", ...]``), one per
+            clock in order, where ``""`` means the clock was unreadable or blocked.
+            Clocks whose frame couldn't be cut by ffmpeg are omitted entirely.
+            Returns ``False`` if the input file doesn't exist.
         """
         helper.logmessage("============ parse frames and ocr ===========")
         if not os.path.isfile(file):
@@ -70,8 +72,8 @@ class FramePipeline:
                         helper.writelogmessage(f"Error applying filter to {clock_name}: {e}")
 
                 timer_result, timer_confidence = self.ocr_client.check_clock(filename)
-                if timer_result != "":
-                    timer_times.append(timer_result)
+                # Always append (even "") so readings stay aligned with clock positions.
+                timer_times.append(timer_result)
                 helper.logmessage(f"{clock_name} result: {timer_result} | confidence: {timer_confidence}")
 
             if cleanup:

@@ -65,6 +65,9 @@ def run_once(
             if len(live_timers) == 6:
                 tracked_timers = state.tracked_timers
                 for counter in range(len(live_timers)):
+                    if not live_timers[counter]:
+                        helper.logmessage(f"timer {counter} unreadable or blocked, skipping this tick")
+                        continue
                     try:
                         current_time = int(live_timers[counter])
                         tracked_state = TimerState.from_legacy(tracked_timers[counter])

@@ -20,3 +20,9 @@ The timer is reset in the following scenarios when it is ready to go
 
 - Timer reads 0
 - Timer reads 6000
+
+### blocked readings
+
+The CCTV timestamp overlay can corrupt the LED digits into plausible-looking but wrong readings (e.g. `3003`, `2028`, `2823`). Known-bad values are listed in `BLOCKED_TIMER_READINGS` in `config.py`. Add new ones there as 4-digit, zero-padded strings.
+
+When a clock OCRs to a blocked value, that clock is treated as unreadable for that poll. It is skipped, and its tracked state is left unchanged. The other clocks are still processed. A real countdown that passes through a blocked value only misses that one poll (60-90s), so no challenge is missed.
