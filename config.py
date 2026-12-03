@@ -48,7 +48,8 @@ CLOCK_CROP_DEFINITIONS = [
 # Known-bad OCR readings caused by the CCTV timestamp overlay (4-digit strings, zero-padded).
 # Anything that OCRs to one of these is treated as unreadable. Add new ones as you spot them.
 BLOCKED_TIMER_READINGS = frozenset({
-    "3003",
     "2028",
+    "3003",
     "2823",
+    "5003"
 })
