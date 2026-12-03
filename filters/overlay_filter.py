@@ -27,8 +27,8 @@ INPAINT_RADIUS = 3
 # whitens the darker red glow) are whitened so digits come out solid.
 CORE_MIN_RED = 245
 CORE_MIN_BLUE = 210
-# Passes of "second darkest in 3x3" thinning (same operation as
-# dilation.apply_filter) run on the whitened digits.
+# Passes of "second darkest in 3x3" thinning (dilation.thin) run on the
+# whitened digits.
 THIN_ITERATIONS = 1
 
 
@@ -41,28 +41,6 @@ def overlay_mask(img_array: np.ndarray) -> np.ndarray:
     if MASK_GROW_ITERATIONS:
         mask = cv2.dilate(mask, np.ones((3, 3), np.uint8), iterations=MASK_GROW_ITERATIONS)
     return mask
-
-
-def thin(img_array: np.ndarray, iterations: int = 1) -> np.ndarray:
-    """Vectorised version of dilation.apply_filter.
-
-    Each pixel takes the colour of the second darkest (by luminosity) pixel in
-    its 3x3 neighbourhood, which shaves a pixel off the edge of bright strokes.
-    Out-of-bounds neighbours are padded with infinite luminosity so they are
-    never picked, matching dilation.py's clipped neighbourhoods at the edges.
-    """
-    result = img_array
-    h, w = img_array.shape[:2]
-    for _ in range(iterations):
-        lum = result @ np.array([0.299, 0.587, 0.114])
-        lum_p = np.pad(lum, 1, constant_values=np.inf)
-        pix_p = np.pad(result, ((1, 1), (1, 1), (0, 0)), mode="edge")
-        offsets = [(dy, dx) for dy in range(3) for dx in range(3)]
-        lum_stack = np.stack([lum_p[dy:dy + h, dx:dx + w] for dy, dx in offsets])
-        pix_stack = np.stack([pix_p[dy:dy + h, dx:dx + w] for dy, dx in offsets])
-        second = np.argsort(lum_stack, axis=0, kind="stable")[1]
-        result = np.take_along_axis(pix_stack, second[None, ..., None], axis=0)[0]
-    return result
 
 
 def apply_filter(image_path, output_path=None):
@@ -96,7 +74,7 @@ def replace_with_white(image_path, output_path=None, **kwargs):
     core = (c[..., 0] > CORE_MIN_RED) & (c[..., 2] > CORE_MIN_BLUE)
     img_array[core] = [255, 255, 255]
     if THIN_ITERATIONS:
-        img_array = thin(img_array, THIN_ITERATIONS)
+        img_array = dilation.thin(img_array, THIN_ITERATIONS)
 
     result_img = Image.fromarray(img_array)
     if output_path:

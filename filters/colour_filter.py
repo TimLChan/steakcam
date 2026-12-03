@@ -5,19 +5,15 @@ import numpy as np
 
 
 def is_color_in_range(r, g, b):
-    """
-    Check if a color is within the specified RGB range.
-    Range: rgb(220,230,230) to rgb(240,240,235)
-    Only returns true if both R and B pixels are below 245.
-    """
+    """Return True if both the R and B channels are at most 245 (G is ignored)."""
     return (r <= 245) and (b <= 245)
 
 
 def apply_filter(image_path, output_path=None):
     """
     Apply a color filter similar to dilation.
-    Looks for colors within the specified RGB range in a 3x3 neighborhood
-    and replaces them with the color from above the image.
+    Every pixel below the top row that is in range (see is_color_in_range)
+    and has at least one in-range pixel in its 3x3 neighborhood is set to black.
 
     Args:
         image_path: Path to the input image
@@ -75,7 +71,7 @@ def apply_filter(image_path, output_path=None):
                         if neighborhood_in_range:
                             break
 
-                    # If any pixel in the neighborhood is in range, replace with pixel above
+                    # If any pixel in the neighborhood is in range, set it to black
                     if neighborhood_in_range and y > 0:
                         result_array[y, x] = [0, 0, 0]  # img_array[y-1, x]
 

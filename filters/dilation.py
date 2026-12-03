@@ -4,25 +4,40 @@ from PIL import Image
 import numpy as np
 
 
-def calculate_luminosity(r, g, b):
-    """
-    Calculate the luminosity of a pixel using the standard formula.
-    Luminosity = 0.299 * R + 0.587 * G + 0.114 * B
+def thin(img_array: np.ndarray, iterations: int = 1) -> np.ndarray:
+    """Replace each pixel with the second darkest (by luminosity) pixel in its 3x3 neighbourhood.
+
+    Luminosity is ``0.299 R + 0.587 G + 0.114 B``. This shaves a pixel off the
+    edge of bright strokes. Out-of-bounds neighbours are padded with infinite
+    luminosity so they are never picked, i.e. edge pixels use their clipped
+    neighbourhood.
 
     Args:
-        r, g, b: RGB values (0-255)
+        img_array: RGB image array of shape (H, W, 3)
+        iterations: Number of passes to apply
 
     Returns:
-        Luminosity value (0-255)
+        The filtered RGB image array
     """
-    return 0.299 * r + 0.587 * g + 0.114 * b
+    result = img_array
+    h, w = img_array.shape[:2]
+    offsets = [(dy, dx) for dy in range(3) for dx in range(3)]
+    for _ in range(iterations):
+        lum = result @ np.array([0.299, 0.587, 0.114])
+        lum_p = np.pad(lum, 1, constant_values=np.inf)
+        pix_p = np.pad(result, ((1, 1), (1, 1), (0, 0)), mode="edge")
+        lum_stack = np.stack([lum_p[dy:dy + h, dx:dx + w] for dy, dx in offsets])
+        pix_stack = np.stack([pix_p[dy:dy + h, dx:dx + w] for dy, dx in offsets])
+        second = np.argsort(lum_stack, axis=0, kind="stable")[1]
+        result = np.take_along_axis(pix_stack, second[None, ..., None], axis=0)[0]
+    return result
 
 
 def apply_filter(image_path, output_path=None, iterations=4):
     """
     Apply morphological dilation to an image.
     For each pixel, finds the second darkest pixel in its 3x3 neighborhood
-    and assigns that value to the processed pixel.
+    and assigns that value to the processed pixel (see :func:`thin`).
 
     Args:
         image_path: Path to the input image
@@ -32,59 +47,8 @@ def apply_filter(image_path, output_path=None, iterations=4):
     Returns:
         The dilated PIL Image object
     """
-    # Open the image
-    img = Image.open(image_path)
-
-    # Convert to RGB if not already
-    if img.mode != 'RGB':
-        img = img.convert('RGB')
-
-    # Convert to numpy array for easier manipulation
-    result_array = np.array(img)
-
-    # Apply dilation for the specified number of iterations
-    for iteration in range(iterations):
-        # Create a copy for this iteration
-        img_array = result_array.copy()
-        height, width, _ = img_array.shape
-
-        # Process each pixel
-        for y in range(height):
-            for x in range(width):
-                # Define neighborhood bounds for 3x3 area
-                y_start = max(0, y - 1)
-                y_end = min(height, y + 2)
-                x_start = max(0, x - 1)
-                x_end = min(width, x + 2)
-
-                # Collect all pixels and their luminosities in the neighborhood
-                neighborhood_pixels = []
-                neighborhood_luminosities = []
-
-                for ny in range(y_start, y_end):
-                    for nx in range(x_start, x_end):
-                        neighborhood_pixel = img_array[ny, nx]
-                        neighborhood_luminosity = calculate_luminosity(*neighborhood_pixel)
-                        neighborhood_pixels.append(neighborhood_pixel)
-                        neighborhood_luminosities.append(neighborhood_luminosity)
-
-                # Sort by luminosity (ascending - darkest first)
-                sorted_indices = np.argsort(neighborhood_luminosities)
-
-                # Handle edge cases: if neighborhood has only 1 pixel, use it
-                # If neighborhood has 2+ pixels, use the second darkest
-                if len(sorted_indices) >= 2:
-                    second_darkest_index = sorted_indices[1]
-                    second_darkest_pixel = neighborhood_pixels[second_darkest_index]
-                else:
-                    # Fallback to darkest if only one pixel available
-                    second_darkest_pixel = neighborhood_pixels[sorted_indices[0]]
-
-                # Set the processed pixel to the second darkest found
-                result_array[y, x] = second_darkest_pixel
-
-    # Convert back to PIL Image
-    result_img = Image.fromarray(result_array)
+    img_array = np.array(Image.open(image_path).convert("RGB"))
+    result_img = Image.fromarray(thin(img_array, iterations))
 
     # Save the result if output path is provided
     if output_path:
